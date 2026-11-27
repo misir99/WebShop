@@ -20,6 +20,24 @@
         <button onclick="odjava()">Odjava</button>
     </div>
 
+    <div id="adminBlok" style="display:none">
+        <h2>Admin</h2>
+        <div>
+            <strong>Nova kategorija:</strong>
+            <input id="katNaziv" placeholder="Naziv kategorije" />
+            <button onclick="dodajKategoriju()">Dodaj kategoriju</button>
+        </div>
+        <br />
+        <div>
+            <strong>Novi proizvod:</strong>
+            <input id="pNaziv" placeholder="Naziv" />
+            <input id="pCijena" type="number" step="0.01" placeholder="Cijena" />
+            <input id="pZaliha" type="number" placeholder="Zaliha" />
+            <select id="pKategorija"></select>
+            <button onclick="dodajProizvod()">Dodaj proizvod</button>
+        </div>
+    </div>
+
     <h2>Proizvodi</h2>
     <table border="1" cellpadding="6">
         <thead>
@@ -47,10 +65,24 @@
     <script>
         let token = localStorage.getItem("token");
         let proizvodi = [];
-        let kosarica = [];   // { id, name, price, quantity }
+        let kosarica = [];
 
         function prikaziPoruku(tekst) {
             document.getElementById("poruka").textContent = tekst;
+        }
+
+        // Čita ulogu iz tokena (samo za prikaz; server svejedno provjerava ulogu)
+        function jeAdmin() {
+            if (token === null) return false;
+            try {
+                const dio = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+                const podaci = JSON.parse(atob(dio));
+                const uloga = podaci["role"] ||
+                    podaci["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
+                return uloga === "Admin" || (Array.isArray(uloga) && uloga.includes("Admin"));
+            } catch {
+                return false;
+            }
         }
 
         function osvjeziPrijavu() {
@@ -58,6 +90,7 @@
             document.getElementById("prijavaBlok").style.display = prijavljen ? "none" : "block";
             document.getElementById("korisnikBlok").style.display = prijavljen ? "block" : "none";
             document.getElementById("narudzbeBlok").style.display = prijavljen ? "block" : "none";
+            document.getElementById("adminBlok").style.display = jeAdmin() ? "block" : "none";
         }
 
         async function prijava() {
@@ -82,6 +115,7 @@
             prikaziPoruku("");
             osvjeziPrijavu();
             ucitajNarudzbe();
+            ucitajKategorije();
         }
 
         function odjava() {
@@ -89,6 +123,88 @@
             localStorage.removeItem("token");
             document.getElementById("narudzbe").innerHTML = "";
             osvjeziPrijavu();
+        }
+
+        function istekla() {
+            odjava();
+            prikaziPoruku("Prijava je istekla, prijavi se ponovno.");
+        }
+
+        function zaglavlja() {
+            return {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            };
+        }
+
+        async function ucitajKategorije() {
+            if (!jeAdmin()) return;
+
+            const odgovor = await fetch("/api/categories");
+            if (!odgovor.ok) return;
+
+            const kategorije = await odgovor.json();
+            const izbornik = document.getElementById("pKategorija");
+            izbornik.innerHTML = "";
+
+            for (const k of kategorije) {
+                const opcija = document.createElement("option");
+                opcija.value = k.id;
+                opcija.textContent = k.name;
+                izbornik.appendChild(opcija);
+            }
+        }
+
+        async function dodajKategoriju() {
+            const naziv = document.getElementById("katNaziv").value.trim();
+            if (naziv === "") {
+                prikaziPoruku("Upiši naziv kategorije.");
+                return;
+            }
+
+            const odgovor = await fetch("/api/categories", {
+                method: "POST",
+                headers: zaglavlja(),
+                body: JSON.stringify({ name: naziv })
+            });
+
+            if (odgovor.status === 401) { istekla(); return; }
+            if (odgovor.status === 403) { prikaziPoruku("Nemaš ovlasti za ovu radnju."); return; }
+            if (!odgovor.ok) { prikaziPoruku("Greška pri dodavanju kategorije: " + odgovor.status); return; }
+
+            document.getElementById("katNaziv").value = "";
+            prikaziPoruku("Kategorija je dodana.");
+            ucitajKategorije();
+        }
+
+        async function dodajProizvod() {
+            const proizvod = {
+                name: document.getElementById("pNaziv").value.trim(),
+                price: parseFloat(document.getElementById("pCijena").value),
+                stock: parseInt(document.getElementById("pZaliha").value),
+                categoryId: parseInt(document.getElementById("pKategorija").value)
+            };
+
+            if (isNaN(proizvod.categoryId)) {
+                prikaziPoruku("Prvo dodaj kategoriju.");
+                return;
+            }
+
+            const odgovor = await fetch("/api/products", {
+                method: "POST",
+                headers: zaglavlja(),
+                body: JSON.stringify(proizvod)
+            });
+
+            if (odgovor.status === 401) { istekla(); return; }
+            if (odgovor.status === 403) { prikaziPoruku("Nemaš ovlasti za ovu radnju."); return; }
+            if (!odgovor.ok) { prikaziPoruku("Greška pri dodavanju proizvoda: " + odgovor.status); return; }
+
+            document.getElementById("pNaziv").value = "";
+            document.getElementById("pCijena").value = "";
+            document.getElementById("pZaliha").value = "";
+            prikaziPoruku("Proizvod je dodan.");
+            ucitajProizvode();
         }
 
         async function ucitajProizvode() {
@@ -192,20 +308,13 @@
 
             const odgovor = await fetch("/api/orders", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer " + token
-                },
+                headers: zaglavlja(),
                 body: JSON.stringify({
                     items: kosarica.map(s => ({ productId: s.id, quantity: s.quantity }))
                 })
             });
 
-            if (odgovor.status === 401) {
-                odjava();
-                prikaziPoruku("Prijava je istekla, prijavi se ponovno.");
-                return;
-            }
+            if (odgovor.status === 401) { istekla(); return; }
 
             if (!odgovor.ok) {
                 const tekst = await odgovor.text();
@@ -227,10 +336,7 @@
                 headers: { "Authorization": "Bearer " + token }
             });
 
-            if (odgovor.status === 401) {
-                odjava();
-                return;
-            }
+            if (odgovor.status === 401) { istekla(); return; }
             if (!odgovor.ok) return;
 
             const narudzbe = await odgovor.json();
@@ -267,6 +373,7 @@
         crtajKosaricu();
         ucitajProizvode();
         ucitajNarudzbe();
+        ucitajKategorije();
     </script>
 </body>
 </html>
