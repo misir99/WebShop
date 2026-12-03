@@ -2,7 +2,7 @@
 
 Drugi projekt u kojem sam vježbao backend u C#-u, ovaj put s pravim odnosima meðu podacima i prijavom korisnika. To je mali webshop: kupci se registriraju i prijavljuju, biraju proizvode, stavljaju ih u košaricu i šalju narudžbu. Admin dodaje kategorije i proizvode.
 
-**Demo:** https://TVOJA-ADRESA
+**Demo:** http://webshop-leca.runasp.net/
 
 Prvi projekt je [InventoryApi](https://github.com/misir99/InventoryApi), jednostavniji CRUD s jednom tablicom. Ovdje sam htio nauèiti ono što on ne pokriva: više povezanih tablica, autentikaciju i poslovna pravila.
 
