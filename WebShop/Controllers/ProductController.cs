@@ -31,6 +31,7 @@ namespace WebShop.Controllers
 
             return Ok(product);
         }
+
         [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<ProductResponseDto>> Create(CreateProductDto dto)
@@ -40,6 +41,28 @@ namespace WebShop.Controllers
                 return BadRequest("Kategorija ne postoji.");
 
             return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id, CreateProductDto dto)
+        {
+            var ok = await _service.UpdateAsync(id, dto);
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var ok = await _service.DeleteAsync(id);
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
         }
     }
 }
