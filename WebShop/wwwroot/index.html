@@ -13,6 +13,12 @@
         <input id="email" placeholder="Email" />
         <input id="lozinka" type="password" placeholder="Lozinka" />
         <button onclick="prijava()">Prijavi se</button>
+
+        <h2>Registracija</h2>
+        <input id="regIme" placeholder="Ime" />
+        <input id="regEmail" placeholder="Email" />
+        <input id="regLozinka" type="password" placeholder="Lozinka (najmanje 8 znakova)" />
+        <button onclick="registracija()">Registriraj se</button>
     </div>
 
     <div id="korisnikBlok" style="display:none">
@@ -91,6 +97,65 @@
             document.getElementById("korisnikBlok").style.display = prijavljen ? "block" : "none";
             document.getElementById("narudzbeBlok").style.display = prijavljen ? "block" : "none";
             document.getElementById("adminBlok").style.display = jeAdmin() ? "block" : "none";
+        }
+
+        async function registracija() {
+            const odgovor = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: document.getElementById("regIme").value.trim(),
+                    email: document.getElementById("regEmail").value.trim(),
+                    password: document.getElementById("regLozinka").value
+                })
+            });
+
+            if (odgovor.status === 409) {
+                prikaziPoruku("Korisnik s tim emailom već postoji.");
+                return;
+            }
+            if (odgovor.status === 400) {
+                prikaziPoruku("Provjeri podatke: ime je obavezno, email mora biti ispravan, a lozinka ima najmanje 8 znakova.");
+                return;
+            }
+            if (!odgovor.ok) {
+                prikaziPoruku("Registracija nije uspjela: " + odgovor.status);
+                return;
+            }
+
+            document.getElementById("regIme").value = "";
+            document.getElementById("regEmail").value = "";
+            document.getElementById("regLozinka").value = "";
+            prikaziPoruku("Registracija je uspjela, sada se prijavi.");
+        }
+        async function registracija() {
+            const odgovor = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: document.getElementById("regIme").value.trim(),
+                    email: document.getElementById("regEmail").value.trim(),
+                    password: document.getElementById("regLozinka").value
+                })
+            });
+
+            if (odgovor.status === 409) {
+                prikaziPoruku("Korisnik s tim emailom već postoji.");
+                return;
+            }
+            if (odgovor.status === 400) {
+                prikaziPoruku("Provjeri podatke: ime je obavezno, email mora biti ispravan, a lozinka ima najmanje 8 znakova.");
+                return;
+            }
+            if (!odgovor.ok) {
+                prikaziPoruku("Registracija nije uspjela: " + odgovor.status);
+                return;
+            }
+
+            document.getElementById("regIme").value = "";
+            document.getElementById("regEmail").value = "";
+            document.getElementById("regLozinka").value = "";
+            prikaziPoruku("Registracija je uspjela, sada se prijavi.");
         }
 
         async function prijava() {
